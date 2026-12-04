@@ -1,0 +1,5 @@
+view,rows,min_cluster_size,min_samples,coverage,noise,clusters
+all29,12000,50,20,0.0,12000,0
+all29,12000,100,20,0.0,12000,0
+sqrt14,12000,50,20,0.0,12000,0
+sqrt14,12000,100,20,0.0,12000,0

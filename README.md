@@ -1,5 +1,9 @@
 # Кластеризація — Tabular Playground Series, July 2022
 
+**Комплект для здачі OZ:** [odovzdanie_OZ](odovzdanie_OZ/README.md). Фінальна модель — ієрархічний GMM 37 → 7, обраний за BIC. У папці є словацький звіт, код, фінальний CSV і результати.
+
+**Комплект для здачі OZ:** [odovzdanie_OZ](odovzdanie_OZ/README.md). Фінальна модель — ієрархічний GMM 37 → 7, обраний за BIC. У папці є словацький звіт, код, фінальний CSV і результати.
+
 [Slovenská verzia](README.sk.md)
 
 ## Що робить проєкт

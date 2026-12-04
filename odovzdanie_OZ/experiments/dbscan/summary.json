@@ -1,0 +1,11 @@
+{
+  "source_sha256": "549a4d597814360932bcc76ef5f876c02944d0d508d709fe617b893ccda654eb",
+  "pilot": 8500,
+  "validation": 19600,
+  "tried": 112,
+  "fitted": 112,
+  "eligible": 0,
+  "stable": 0,
+  "adequate": 16,
+  "data_driven_k": true
+}

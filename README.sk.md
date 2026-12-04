@@ -1,5 +1,9 @@
 # Zhlukovanie — Tabular Playground Series, July 2022
 
+**Balík na odovzdanie OZ:** [odovzdanie_OZ](odovzdanie_OZ/README.md). Finálny hierarchický GMM 37 → 7 bol vybraný pomocou BIC. Priečinok obsahuje správu, zdrojový kód, výsledky a kontrolovaný CSV.
+
+**Balík na odovzdanie OZ:** [odovzdanie_OZ](odovzdanie_OZ/README.md). Finálny hierarchický GMM 37 → 7 bol vybraný pomocou BIC. Priečinok obsahuje správu, zdrojový kód, výsledky a kontrolovaný CSV.
+
 [Українська версія](README.md)
 
 ## Čo projekt robí

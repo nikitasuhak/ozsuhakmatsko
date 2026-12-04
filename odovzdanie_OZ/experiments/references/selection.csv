@@ -1,0 +1,4 @@
+trial,family,view,k,groups,validation_silhouette,smallest_validation_share,ari_seed43,ari_seed44,min_resample_ari,fit_seconds,fit_converged,repeats_converged,eligible,warnings,selected
+GaussianMixture_all29_k2_full,GaussianMixture,all29,2,2,0.03625624799608946,0.3873469387755102,0.948529019719959,0.9587088143375017,0.948529019719959,0.2013560830000003,True,True,True,,False
+KMeans_selected14_k2,KMeans,selected14,2,2,0.04053668691207579,0.3943877551020408,0.9843145543777229,0.9589061268422001,0.9589061268422001,0.06838066599999992,True,True,True,,True
+BayesianGaussianMixture_all29_k2,BayesianGaussianMixture,all29,2,2,0.03469367678729087,0.419234693877551,0.9734254483231818,0.9766509872037613,0.9734254483231818,1.3500862919999994,True,True,True,,False

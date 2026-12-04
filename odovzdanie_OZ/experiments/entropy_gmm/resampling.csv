@@ -1,0 +1,3 @@
+seed,converged,chosen_groups,ari_same_k,ari_independent_elbow,warnings
+43,True,20,0.88408368592238,0.88408368592238,
+44,True,20,0.8852716411954819,0.8852716411954819,

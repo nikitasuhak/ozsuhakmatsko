@@ -1,0 +1,53 @@
+{
+  "source_sha256": "549a4d597814360932bcc76ef5f876c02944d0d508d709fe617b893ccda654eb",
+  "screen_rows": 12000,
+  "train_rows": 58800,
+  "val_rows": 19600,
+  "test_rows": 19600,
+  "selected_components": 37,
+  "selected_groups": 7,
+  "initialization": "kmeans",
+  "analog_grid_configs": 15,
+  "joint_grid_configs": 42,
+  "joint_bic": 499988.8487720898,
+  "one_group_control_bic": 524519.0437769706,
+  "best_at_group_grid_edge": false,
+  "fit_iterations": 19,
+  "validation_log_density": -20.264149418021407,
+  "test_log_density": -20.287818390883864,
+  "test_silhouette": 0.008927248639063863,
+  "group_rows": [
+    12029,
+    16316,
+    13130,
+    13939,
+    14658,
+    10835,
+    17093
+  ],
+  "components_per_group": [
+    6,
+    6,
+    4,
+    5,
+    5,
+    6,
+    5
+  ],
+  "resampling": [
+    {
+      "seed": 43,
+      "fit_rows": 47040,
+      "converged": true,
+      "ari": 0.9845878973517892,
+      "validation_rows": 19600
+    },
+    {
+      "seed": 44,
+      "fit_rows": 47040,
+      "converged": true,
+      "ari": 0.9889302711065301,
+      "validation_rows": 19600
+    }
+  ]
+}

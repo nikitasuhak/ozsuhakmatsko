@@ -1,0 +1,36 @@
+{
+  "source_sha256": "549a4d597814360932bcc76ef5f876c02944d0d508d709fe617b893ccda654eb",
+  "features": {
+    "rows": 98000,
+    "features": 29,
+    "integer_columns": [
+      "f_07",
+      "f_08",
+      "f_09",
+      "f_10",
+      "f_11",
+      "f_12",
+      "f_13"
+    ],
+    "missing": 0,
+    "duplicate_vectors": 0,
+    "constant": 0,
+    "iqr_rows": 23447,
+    "sample_join_rows": 98000,
+    "effects": {
+      "f_09": 0.579055806780598,
+      "f_12": 0.37815414720711577,
+      "f_08": 0.3038498714184538,
+      "f_07": 0.2862010332121813,
+      "f_10": 0.24621002872927228
+    }
+  },
+  "descriptive": {
+    "threshold": 0.53212307353658,
+    "total_flags": 1014,
+    "test_flags": 220,
+    "pca_variance": 0.23059470990352215,
+    "plot_test_rows": 7500
+  },
+  "test_ari_kmeans_vs_hierarchy": 0.11319487128858557
+}
