@@ -1,225 +1,60 @@
-# Кластеризація — Tabular Playground Series, July 2022
+# OZ 2026 – zhlukovanie stavov výrobného procesu
 
-**Комплект для здачі OZ:** [odovzdanie_OZ](odovzdanie_OZ/README.md). Фінальна модель — ієрархічний GMM 37 → 7, обраний за BIC. У папці є словацький звіт, код, фінальний CSV і результати.
+Projekt zoskupuje 98 000 neoznačených záznamov z Kaggle Tabular Playground Series – júl 2022. Finálna hierarchická GMM vybrala pomocou BIC 37 komponentov a 7 stavov. Na Kaggle dosiahla ARI 0,81737 a 0,81886. Výsledky ďalších podaní sú v [kaggle_scores.csv](experiments/kaggle_scores.csv).
 
-**Комплект для здачі OZ:** [odovzdanie_OZ](odovzdanie_OZ/README.md). Фінальна модель — ієрархічний GMM 37 → 7, обраний за BIC. У папці є словацький звіт, код, фінальний CSV і результати.
+[Správa PDF](Sprava_OZ.pdf) · [Editovateľná správa](Sprava_OZ.docx) · [Finálne podanie 37 → 7](results/final/submission_hierarchical_bic_37_to_7.csv)
 
-[Slovenská verzia](README.sk.md)
+## Inštalácia a vstupy
 
-## Що робить проєкт
-
-Маємо таблицю з 98 000 записів. Кожен запис описано 29 числовими ознаками `f_00`–`f_28`. `id` ідентифікує рядок. Значення ознак не розшифровані, еталонні групи учасникам недоступні. Kaggle ставить завдання відновити приховані групи за ознаками.
-
-Проєкт перевіряє таблицю, масштабує ознаки, порівнює K-Means, Gaussian Mixture і Bayesian Gaussian Mixture та записує номер групи для кожного ID. Код отримує тільки ознаки. Словник предметних значень і навчальні мітки для цих методів не потрібні.
-
-## 1. Поняття проблеми та цілі — Business understanding
-
-**Дослідницька мета.** Дослідити, які групи знаходять три методи кластеризації в даних челенджу та наскільки результат залежить від методу, кількості груп і початкових умов.
-
-**Аналітична мета, або ціль KDD.** За 29 ознаками побудувати розбиття записів на групи, порівняти K-Means, Gaussian Mixture і Bayesian Gaussian Mixture для `k=2…10`, вибрати конфігурацію кожного методу, оцінити розділеність і стабільність та описати профілі груп.
-
-**Критерії виконання.** Усі три методи успішно завершують навчання, кожен ID має групу, конфігурації порівняні за наперед визначеними метриками, результати можна відтворити запуском коду. Порогове «гарне» значення silhouette наперед не встановлюємо.
-
-**Економічний контекст.** Для цих даних немає заданого бізнес-процесу, вартості помилок або прибутку. Витрати й економію в євро не обчислюємо. Університетське формулювання допускає наукову проблему. Відповідність кластеризації обов'язковим пунктам рубрики про класифікацію потрібно узгодити з викладачем.
-
-## 2. Розуміння даних — Data understanding
-
-Цей етап виконує `src/eda.py`.
-
-1. Читає `data/data.csv`.
-2. Рахує записи, ознаки, пропуски, повторні ID, повторні рядки без ID і сталі ознаки.
-3. Для кожної ознаки показує тип, число унікальних значень, мінімум, середнє, стандартне відхилення, медіану та максимум.
-4. Виводить п'ять найсильніших абсолютних кореляцій Pearson.
-5. Записує єдиний звіт `reports/eda.md`.
-
-У перевіреному CSV 98 000 рядків і 30 колонок. Пропусків і повторних рядків ознак немає. EDA досліджує дані, видалення рядків у цьому скрипті відсутнє.
-
-`f_07`–`f_13` мають цілочисельні значення. Ми трактуємо їх як числові ознаки. Це припущення, оскільки предметна семантика невідома. Анонімні назви обмежують пояснення груп статистичними характеристиками.
-
-## 3. Підготовка — Data preparation
-
-Цей етап виконує `src/preprocessing.py`.
-
-1. Перевіряє унікальність і заповненість ID.
-2. Відокремлює `id`, утворюючи матрицю з 29 ознак.
-3. Перевіряє числові типи, скінченність значень та відсутність сталих ознак. Проблеми спричиняють зрозумілу помилку, після якої потрібне рішення щодо обробки.
-4. Застосовує `StandardScaler` окремо до кожної ознаки.
-5. Зберігає матрицю, ID, порядок ознак, середні, масштаби та контрольну суму CSV у `outputs/prepared.npz`.
-6. Записує один звіт `reports/preprocessing.md`.
-
-Формула масштабування — `z = (x − mean) / std`. Наприклад, якщо середнє дорівнює 100, стандартне відхилення 20, а значення 140, отримаємо 2. Значення 2 означає відхилення на два стандартних відхилення вище середнього. Масштабування робить вплив різних шкал на відстані порівнянним.
-
-Жоден рядок не видаляється. Повторні вектори ознак можуть бути різними записами з різними ID. Екстремальні числа залишаються, бо доказів помилкового вимірювання немає. Нові ознаки предметного змісту не створюємо.
-
-Scaler навчається на всіх рядках для опису саме цього набору. Перевірка перенесення на нові дані вимагатиме окремого поділу і навчання scaler тільки на навчальній частині.
-
-## 4. Моделювання — Modeling
-
-Цей етап виконує `src/modeling.py`. Усі три методи вже реалізовані.
-
-### K-Means
-
-`k` задає кількість груп. Алгоритм вибирає початкові центри, відносить кожен запис до найближчого центру, пересуває центри в середнє їхніх груп і повторює ці кроки до зупинки. Він мінімізує суму квадратів відстаней до центрів.
-
-Наприклад, записи (1, 1) і (1.1, 1.2) можуть утворити одну групу, а (8, 8) і (8.2, 8.1) — іншу. У нашому проєкті кожна точка має 29 координат. Результат моделі — номер групи для кожного запису.
-
-`n_init` задає число спроб з різними початковими центрами. Під час пошуку використовуємо 5 спроб, на фінальному навчанні 10. Максимум ітерацій — 300. `random_state` задає початковий стан генератора випадкових чисел для відтворюваності.
-
-### Gaussian Mixture Model — GMM
-
-Модель описує дані як суміш `k` багатовимірних нормальних розподілів. Кожна компонента має центр, розкид і вагу. За параметра `covariance_type='full'` компонента може бути витягнута та повернута в просторі ознак.
-
-Навчання по черзі оцінює ймовірності належності записів до компонент і оновлює параметри компонент з урахуванням цих ймовірностей. Для кінцевої групи вибирається компонента з найбільшою ймовірністю. Наприклад, вектор (0.1, 0.8, 0.1) дає групу 1, оскільки нумерація починається з нуля. Це оцінки самої моделі.
-
-Використовуємо максимум 200 ітерацій, одну ініціалізацію під час пошуку і дві на фінальному навчанні. Перевіряємо збіжність — чи завершилося навчання за критерієм зупинки. Конфігурації з проблемами навчання виключаються з вибору.
-
-### Bayesian Gaussian Mixture — байєсівська суміш
-
-`BayesianGaussianMixture` оцінює суміш нормальних розподілів з апріорними розподілами параметрів. Використовуємо `covariance_type='full'`, апріорний процес Діріхле та `weight_concentration_prior=0.1`. `k` задає максимальну кількість компонент. Частина компонент може отримати малу вагу, тому окремо показуємо кількість груп, яким реально призначено записи, і ваги фінальних компонент.
-
-Перевіряємо `k=2…10`, вибираємо найбільший silhouette серед збіжних конфігурацій з принаймні двома групами. За однакових оцінок вибираємо менший ліміт компонент. Максимум ітерацій — 500, одна ініціалізація під час пошуку і дві на фінальному навчанні.
-
-### Порядок експерименту
-
-1. Перевірити, що підготовлена матриця відповідає актуальному CSV, а ID шаблону збігаються з ID даних.
-2. Вибрати 20 000 рядків без повторень, `SEED=42`. Це прискорює перебір.
-3. На тих самих рядках навчити три методи для кожного `k` від 2 до 10.
-4. Порахувати silhouette на спільній підвибірці 2 000 рядків.
-5. Для K-Means і Bayesian Gaussian Mixture вибрати найбільший silhouette, для GMM — найменший BIC.
-6. На пошуковій вибірці повторити обрані конфігурації з seeds 42, 43, 44 та порівняти розбиття.
-7. Навчити обрані конфігурації на всіх 98 000 рядках. Порахувати silhouette на новій спільній підвибірці 2 000 рядків.
-8. Порівняти фінальні розбиття попарно за ARI. Зберегти таблицю груп, звіт, спільну візуалізацію та три файли для Kaggle.
-
-`SEARCH_ROWS`, `SCORE_ROWS`, `CLUSTER_COUNTS` і `SEED` оголошені на початку `modeling.py`. Дві підвибірки для silhouette відрізняються між пошуком і фінальним етапом, тому різницю їхніх оцінок не слід подавати як приріст якості.
-
-## 5. Оцінювання — Evaluation
-
-**Silhouette** порівнює близькість запису до своєї групи та найближчої іншої групи. Значення ближче до 1 означає чіткіше розділення за обраною відстанню, близько 0 — перекриття, від'ємне — можливе невдале призначення. У нас використано евклідові відстані. Для однієї групи метрика не визначена.
-
-**BIC** оцінює відповідність GMM даним зі штрафом за число параметрів. Менше значення краще серед порівнюваних GMM на одних даних. BIC не обчислюємо для K-Means.
-
-**ARI між seeds** порівнює два розбиття одних записів з урахуванням довільної нумерації груп. Значення 1 означає однакове розбиття. У нашому звіті це перевірка чутливості до ініціалізації. Еталонних груп у локальному CSV немає. Kaggle використовує ARI для порівняння відповіді з прихованими еталонними групами.
-
-**PCA** перетворює 29 ознак на дві осі для рисунка. Відсотки на осях показують збережену частку дисперсії. Моделі навчаються на всіх 29 ознаках. Рисунок містить 10 000 спільних записів.
-
-**Профіль групи** — число записів та середні стандартизовані значення її ознак. Додатне середнє означає значення вище загального середнього. Групи можемо описувати через `f_XX`; назви на кшталт «покупці» чи «несправність» потребували б предметного контексту.
-
-У `reports/modeling.md` є перебір параметрів, час навчання і призначення груп, фінальні оцінки, стабільність, попарний ARI між методами, ваги байєсівських компонент та профілі. ARI між методами показує узгодженість розбиттів. `reports/clustering.png` об'єднує підбір параметрів, фактичне число груп і три PCA-проєкції. Висновки пишемо після аналізу цього звіту. Абсолютні номери груп різних методів довільні.
-
-## 6. Використання результату — Deployment
-
-Навчальний результат — відтворюваний запуск і призначення груп кожному запису. Впровадження у виробничий процес для цього челенджу не передбачено.
-
-`data/sample_submission.csv` задає формат відповіді Kaggle та потрібні ID. Колонки називаються `Id,Predicted`. Початкові нулі в `Predicted` — заповнювачі. Скрипт підставляє номери отриманих груп, зберігаючи порядок ID шаблону.
-
-Формуються `outputs/submission_KMeans.csv`, `outputs/submission_GaussianMixture.csv` і `outputs/submission_BayesianGaussianMixture.csv`. Вибір та відправлення робить користувач після оцінки результатів, якщо Kaggle приймає пізні відповіді. Програма зберігає файли локально. Автоматичного відправлення немає.
-
-## Структура та запуск
-
-| Шлях | Призначення |
-|---|---|
-| `README.md`, `README.sk.md` | Та сама документація українською та словацькою |
-| `run.py` | Послідовний запуск трьох етапів |
-| `src/eda.py` | Дослідження таблиці |
-| `src/preprocessing.py` | Відокремлення ID і масштабування |
-| `src/modeling.py` | Три моделі, підбір k, оцінювання й експорт |
-| `data/data.csv` | Єдина копія датасету |
-| `data/sample_submission.csv` | Шаблон відповіді |
-| `reports/eda.md` | Один звіт EDA |
-| `reports/preprocessing.md` | Один звіт підготовки |
-| `reports/modeling.md`, `reports/clustering.png` | Зведений результат експерименту |
-| `outputs/prepared.npz` | Матриця і параметри scaler |
-| `outputs/cluster_assignments.csv` | ID та група за кожним методом |
-| `outputs/submission_*.csv` | Три файли у форматі Kaggle |
-
-Python 3.11 або новіший. У терміналі PyCharm з кореня проєкту виконайте
+Príkazy spúšťajte z koreňa repozitára. Použite Python 3.11 alebo 3.12. Verzie pre prácu s uloženým finálnym modelom sú v súbore `requirements-reproducible.txt`. Súbor `requirements.txt` uvádza rozsahy verzií knižníc.
 
 ```powershell
-python -m pip install -r requirements.txt
-python -X utf8 run.py
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-reproducible.txt
+.\.venv\Scripts\Activate.ps1
 ```
 
-Або запускайте етапи окремо
+Priečinok `data/` obsahuje dva súbory zo [súťaže Kaggle](https://www.kaggle.com/competitions/tabular-playground-series-jul-2022/data). `data.csv` má identifikátor `id` a 29 príznakov `f_00` až `f_28`. `sample_submission.csv` určuje poradie identifikátorov a formát podania `Id,Predicted`. SHA-256 pôvodného `data.csv` s koncami riadkov LF je `549a4d597814360932bcc76ef5f876c02944d0d508d709fe617b893ccda654eb`.
+
+## Finálny model
 
 ```powershell
-python -X utf8 src/eda.py
-python -X utf8 src/preprocessing.py
-python -X utf8 src/modeling.py
+python run.py predict --input data/data.csv --output results/runs/submissions/hgmm_predictions.csv
+python run.py hgmm --output results/runs/hgmm_repeat
+python run.py analysis --final results/runs/hgmm_repeat --output results/runs/reports/hgmm_analysis
 ```
 
-`-X utf8` задає UTF-8 для Windows. Запуск з іншої робочої папки також можливий через абсолютний шлях до скрипту, оскільки шляхи даних обчислюються від файлу програми.
+- `predict` použije model uložený v [results/final](results/final). Ak chcete použiť model z nového tréningu, pridajte `--model results/runs/hgmm_repeat/hierarchical_model.joblib`.
+- `hgmm` natrénuje novú hierarchickú GMM. Do výstupu zapíše podanie, model, `summary.json` a štyri pracovné tabuľky v `process/`.
+- `analysis` z hotových priradení prepočíta interné metriky, profily skupín a výstupy Isolation Forest a PCA. Pribalený výsledok analyzujete príkazom `python run.py analysis`.
 
-Встановлюються п'ять прямих залежностей — pandas для таблиць, NumPy для масивів, Matplotlib для рисунка, scikit-learn для моделей і метрик, threadpoolctl для обмеження обчислювальних потоків до двох. Pip встановлює також залежності цих пакетів.
+## Experimenty
 
-Звіти й обчислені результати створюються під час запуску та виключені з Git. Повторний запуск перезаписує їх. Два вихідні CSV вже відстежуються в цьому репозиторії. Документацію читає людина; скрипти її не виконують. Коментарі в коді позначають логічні блоки.
+Prvé tri etapy postupne porovnávajú základné modely a ďalšie metódy. Niektoré neskoršie skripty preberajú funkcie alebo prípravu dát z prvých etáp. Finálny hierarchický model sa trénuje priamo zo zdrojových CSV.
 
-## Розширений підбір GMM
-
-```powershell
-python -X utf8 run.py --tune
-```
-
-Цей режим перевіряє три варіанти ознак для GMM з повними коваріаційними матрицями та `k=2…25`.
-
-- `selected14` — стандартизовані `f_07`–`f_13` та `f_22`–`f_28`.
-- `sqrt14` — ті самі ознаки, але до `f_07`–`f_13` спочатку застосовано квадратний корінь для перевірки іншої форми розподілу.
-- `last7` — лише стандартизовані `f_22`–`f_28`.
-
-Відбір перевіряє гіпотезу про шум у `f_00`–`f_06` та `f_14`–`f_21`. Для кожного варіанта пошук використовує спільні 20 000 рядків. Три найкращі за BIC значення `k` повторюються з seeds 42, 43, 44. Вибирається найменший середній BIC серед конфігурацій, що збіглися в усіх повторах. Порівнювати BIC між різними наборами ознак або перетвореннями некоректно.
-
-Фінальне навчання використовує всі рядки та три ініціалізації. Контрольний варіант повторює попередній GMM з 29 ознаками і чотирма групами. Silhouette порівнюється на спільних рядках у двох фіксованих просторах з 14 та 29 ознак. Перевірка стабільності стосується зміни ініціалізації на тих самих пошукових рядках.
-
-Результати записуються до `reports/gmm_tuning.md`, `reports/gmm_tuning.png` і трьох допоміжних CSV у `reports`. Загальні призначення груп містить `outputs/gmm_tuned_assignments.csv`. Для Kaggle створюються три нові файли `outputs/submission_GMM_<variant>_k<number>.csv`. Точні назви є у звіті. Попередні `submission_KMeans.csv`, `submission_GaussianMixture.csv` та `submission_BayesianGaussianMixture.csv` зберігаються окремо.
-
-Значення `k` на верхній межі пошуку потребує перевірки більшого діапазону. Оцінки Kaggle для нових файлів отримуються після ручного завантаження. Кращі внутрішні метрики самі по собі не доводять покращення ARI за прихованими мітками.
-
-## Ward і спектральна кластеризація
-
-```powershell
-python -X utf8 run.py --alternatives
-```
-
-Режим `src/alternatives.py` порівнює агломеративну кластеризацію Ward та спектральну кластеризацію для `k=2…10` на всіх рядках. Перевіряються два набори: `sqrt14` з перетвореними квадратним коренем `f_07`–`f_13` і числовими `f_22`–`f_28`, та `counts7` лише з перетвореними `f_07`–`f_13`. Усі ознаки стандартизуються.
-
-Обидва методи використовують спільний симетричний граф 30 найближчих сусідів для кожного набору ознак. Для Ward граф обмежує дозволені об'єднання. Для спектрального методу обчислюються власні вектори нормованого лапласіана, після чого застосовується K-Means з 20 ініціалізаціями. Спектральна перевірка стабільності повторює призначення груп у фіксованому спектральному просторі.
-
-Для першої ручної перевірки на Kaggle зберігаються чотири файли `outputs/submission_Ward_<variant>_k4.csv` та `outputs/submission_Spectral_<variant>_k4.csv`. Кількість груп у цих файлах фіксована на чотирьох. Усі розбиття для `k=2…10` містить `outputs/alternative_assignments.csv`. Порівняння, параметри графів, попередження та графіки записуються до `reports/alternatives.md`, `reports/alternatives_comparison.csv` і `reports/alternatives.png`.
-
-Скорочення ознак і вибір іншого методу перевіряються як експериментальні припущення. Результат Kaggle встановлюється після ручного завантаження CSV.
-
-## Перевірка висновків і DBSCAN
-
-```powershell
-python -X utf8 run.py --density
-```
-
-Режим `src/density.py` зіставляє десять попередніх відповідей із результатами Kaggle, наданими користувачем. Silhouette перераховується на спільних рядках в одному просторі ознак. Узгодженість розбиттів оцінюється попарним ARI, оскільки числа-ідентифікатори кластерів довільні. Pearson і Spearman для початкових ознак записуються окремо.
-
-DBSCAN перевіряється на всіх рядках після PowerTransformer для 14 ознак і після PCA зі зменшенням до семи вибілених компонент. `eps` вибирається за квантилями відстані до 30-го сусіда, `min_samples` набуває значень 10, 30 і 60. Радіусні графи будуються частинами з обмеженням 16 мільйонів записів. Пропущені через цей бюджет радіуси зазначаються у звіті. Шум має мітку `-1`. Silhouette для DBSCAN рахується лише на призначених точках і розглядається разом із часткою шуму та розмірами груп.
-
-Окрема гіпотеза на основі [опублікованого розв'язку](https://github.com/Eason0227/Kaggle-competition-tabular-playground-series-jul-2022) використовує PowerTransformer та Bayesian Gaussian Mixture із сімома компонентами, повними коваріаціями і скінченним апріорним розподілом Діріхле. Три моделі навчаються на підвибірках по 40 000 рядків. Стовпці ймовірностей узгоджуються алгоритмом Hungarian перед усередненням. Сім компонент — експериментальна гіпотеза.
-
-Додатковий варіант навчає HistGradientBoostingClassifier на мітках суміші з упевненістю щонайменше 0.90 та уточнює лише решту записів. Це псевдомітки. Упевненість моделі й стабільність повторів не є точністю за правильними відповідями.
-
-Для ручної перевірки створюються `outputs/submission_PowerBGMM7_ensemble.csv` та `outputs/submission_PowerBGMM7_refined.csv`. Розбиття DBSCAN, включно із шумом, зберігаються в `outputs/density_assignments.csv`. Звіт — `reports/density.md`, таблиця DBSCAN — `reports/dbscan_search.csv`, попередні оцінки — `reports/kaggle_evidence.csv`, узгодженість прогнозів — `reports/prediction_agreement.csv`. Кореляції ознак та метрик і графік діагностики також зберігаються у `reports`.
-
-## План і поточний стан
-
-| Етап CRISP-DM | Готово | Залишилося |
+| Etapa | Príkaz | Súbor a úloha |
 |---|---|---|
-| Розуміння мети | Дослідницьке питання, аналітична ціль, критерії | Узгодити застосування кластеризації до рубрики курсу |
-| Розуміння даних | Перевірка CSV та стислий профіль | Пояснити спостереження у підсумковій роботі |
-| Підготовка | ID окремо, перевірки, StandardScaler | За потреби порівняти інше масштабування |
-| Моделювання | K-Means, GMM і Bayesian Gaussian Mixture, k=2…10, пошук і фінальне навчання | Дослідити covariance_type та інші варіанти ознак |
-| Оцінювання | Silhouette, BIC, ARI між seeds, PCA, профілі | Інтерпретувати групи, перевірити стабільність на інших вибірках |
-| Використання | Три файли відповіді Kaggle | Вибрати конфігурацію, за потреби відправити відповідь, завершити висновки |
+| Príprava | `python run.py prepare` | `src/eda_prep.py` spája kontrolu dát, prieskumnú analýzu a štandardizáciu. Ukladá maticu do `src/prepared.npz`. |
+| 1 | `python run.py baseline` | `src/modeling_baseline.py` porovná K-Means, GMM a bayesovskú GMM. Spustí aj prípravu dát. |
+| 1 | `python run.py tune-gmm` | `src/tuning_gmm.py` skúša počet skupín a rôzne príznaky pre GMM. |
+| 2 | `python run.py ward-spectral` | `src/modeling_ward_spectral.py` skúša Wardovu a spektrálnu metódu. |
+| 3 | `python run.py dbscan-bgmm` | `src/modeling_dbscan_bgmm.py` skúša DBSCAN a priemer pravdepodobností troch bayesovských GMM. Zvlášť uloží variant s úpravou neistých priradení. |
+| Vyhodnotenie | `python run.py kaggle-eval` | `src/kaggle_eval.py` porovná existujúce lokálne podania so zaznamenanými skóre. |
+| Rozšírený DBSCAN | `python run.py dbscan-validation` | `src/modeling_dbscan_validation.py` skúša 112 nastavení na tréningu a validácii. |
+| Referenčný výber | `python run.py reference --fresh-search` | `src/modeling_reference.py` vyberie základný model podľa validačných metrík a stability. |
+| Kontrolná GMM | `python run.py reference-gmm` | `src/modeling_gmm21.py` zopakuje skoršiu GMM s 21 skupinami. |
+| Zlučovanie podľa entropie | `python run.py entropy-gmm` | `src/modeling_entropy_gmm.py` overí zlučovanie komponentov GMM. |
+| Zmiešané rozdelenia | `python run.py mixed` | `src/modeling_mixed.py` skúša rozdielne rozdelenia pre celočíselné a spojité príznaky. |
+| Pevná hierarchia | `python run.py hgmm-fixed` | `src/modeling_hgmm_fixed.py` zopakuje experiment 42 → 7 podľa publikovanej hypotézy. |
+| Finálny model | `python run.py hgmm` | `src/modeling_hgmm.py` vyberie počet komponentov a skupín podľa BIC. |
 
-Пошук обмежений k=2…10. Якщо обрано 10, варто перевірити більші k. Для GMM можна додати k=1 і порівняти BIC. Silhouette при k=1 не визначено. Жодну кількість груп не оголошуємо відомою еталонною відповіддю.
+`python run.py` spustí prvý základný experiment. Pred `mixed` a `hgmm-fixed` spustite `reference-gmm` s predvoleným výstupom v `results/runs/gmm21/`. Tieto dva experimenty používajú jeho CSV ako kontrolu. Ďalšie možnosti zobrazuje `python run.py --help`.
 
-## Джерела
+## Kde nájdete výsledky
 
-- [Kaggle — умова та оцінювання](https://www.kaggle.com/competitions/tabular-playground-series-jul-2022)
-- [IBM — CRISP-DM](https://www.ibm.com/docs/en/spss-modeler/saas?topic=dm-crisp-help-overview)
-- [scikit-learn — K-Means і оцінювання кластерів](https://scikit-learn.org/stable/modules/clustering.html)
-- [scikit-learn — Gaussian Mixture](https://scikit-learn.org/stable/modules/mixture.html)
-- [scikit-learn — Bayesian Gaussian Mixture](https://scikit-learn.org/stable/modules/generated/sklearn.mixture.BayesianGaussianMixture.html)
+- `results/final/` obsahuje uložený finálny model, podanie a súhrn. Tabuľky k výberu modelu sú v `results/final/process/`.
+- `results/analysis/` obsahuje hotové podklady pre správu vrátane profilov siedmich stavov.
+- `results/runs/` obsahuje lokálne výstupy a Git ho ignoruje. V `submissions/` sú CSV pre Kaggle, v `reports/` tabuľky, priradenia skupín a grafy. Samostatné experimenty majú vlastné podpriečinky.
+- `experiments/` obsahuje archivované výsledky ostatných skúšok.
+
+Pravé triedy drží Kaggle. Skóre Kaggle meria zhodu so skrytými skupinami, kým interné metriky posudzujú rozdelenie podľa našich údajov.

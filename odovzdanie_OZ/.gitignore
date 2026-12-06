@@ -1,7 +1,0 @@
-/data/data.csv
-/data/sample_submission.csv
-/results/*_repeat/
-/results/*_repeat.csv
-__pycache__/
-*.py[cod]
-.venv/

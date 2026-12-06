@@ -1,0 +1,7 @@
+model,score_1,score_2,column_order,source,role
+KMeans_selected14_k2,0.11852,0.11384,unconfirmed,reported by team,baseline
+GaussianMixture_all29_k4,0.30559,0.30727,private/public,historical repository score,baseline
+GaussianMixture_sqrt14_k21,0.35009,0.3489,private/public,historical repository score,baseline
+Hierarchical_GMM_BIC_37_to_7,0.81737,0.81886,unconfirmed,reported by team,final
+Hierarchical_GMM_42_to_7,0.8337,0.83551,unconfirmed,team screenshot,separate published hypothesis
+GaussianMixture_k34_or_merged_k20,0.21491,0.21655,unconfirmed,reported by team; file unconfirmed,excluded from ranked comparison
